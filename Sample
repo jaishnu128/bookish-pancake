@@ -1,0 +1,13 @@
+let lookback = {timeRange};
+AzureDiagnostics
+| where TimeGenerated between (ago(todatetime(lookback.duration)) .. now())
+| where ResourceProvider =~ "MICROSOFT.RECOVERYSERVICES"
+| where Category has_cs "SiteRecovery" or Category has_cs "ASR" or Category has_cs "RecoveryServicesSiteRecovery"
+// normalize commonly-used fields (vary by category/version)
+| extend Status   = coalesce(tostring(status_s), tostring(ResultType), tostring(ActivityStatus_s))
+| extend OpName   = coalesce(tostring(operationName_s), tostring(OperationName), tostring(OperationName_s))
+| extend ErrCode  = coalesce(tostring(errorCode_s), tostring(ResultSignature), tostring(eventCode_s))
+| extend ErrMsg   = coalesce(tostring(errorMessage_s), tostring(ResultDescription), tostring(properties_s))
+| where Status has_cs "Fail"  // catches "Failed", "fail", "Failure"
+| project TimeGenerated, SubscriptionId, ResourceGroup, Vault = Resource, OpName, Status, ErrCode, ErrMsg
+| order by TimeGenerated desc
